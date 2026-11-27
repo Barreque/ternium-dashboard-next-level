@@ -2704,13 +2704,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
             <div class="m8-exec-kpis">
               <div class="m8-kpi m8-exec-kpi"><small>CREADOS EN EL PERIODO</small><b id="m8-created">—</b><span>Fecha de creación</span></div>
               <div class="m8-kpi m8-exec-kpi m8-green"><small>NORMALIZADOS EN EL PERIODO</small><b id="m8-closed">—</b><span>Fecha de cierre; incluye avisos anteriores</span></div>
-              <div class="m8-kpi m8-exec-kpi m8-warn"><small>ALARMADOS · BASE COMPLETA</small><b id="m8-alarmed">—</b><span>Abiertos de cualquier año</span></div>
-              <div class="m8-kpi m8-exec-kpi m8-danger"><small>EN PELIGRO · BASE COMPLETA</small><b id="m8-danger">—</b><span>Abiertos de cualquier año</span></div>
+              <div class="m8-kpi m8-exec-kpi m8-warn"><small>ALARMADOS · DEL PERIODO</small><b id="m8-alarmed">—</b><span>Creados en el periodo, aún alarmados</span></div>
+              <div class="m8-kpi m8-exec-kpi m8-danger"><small>EN PELIGRO · DEL PERIODO</small><b id="m8-danger">—</b><span>Creados en el periodo, en peligro</span></div>
               <div class="m8-kpi m8-exec-kpi"><small>NORMALIZACIÓN DE COHORTE</small><b id="m8-rate">—</b><span><strong id="m8-cohort-closed">—</strong> de los creados en el periodo</span></div>
             </div>
             <div class="m8-insights" id="m8-insights"><div class="m8-insights-head">LECTURA PARA DIRECCIÓN</div><p>Los indicadores se mostrarán al cargar los datos.</p></div>
             <div class="m8-exec-graphs">
-              <div class="m8-panel m8-exec-chart"><div class="m8-section-header"><div><h3>Tendencia de creación y cierre</h3><p>Se agrupan por fechas distintas: creación y normalización.</p></div><span class="m8-mini-tag">Evolución</span></div><div id="m8-month-bars"></div></div>
+              <div class="m8-panel m8-exec-chart"><div class="m8-section-header"><div><h3>Tendencia de creación y cierre</h3><p>Creados y alarmados por fecha de creación; normalizados por fecha de cierre.</p></div><span class="m8-mini-tag">Evolución</span></div><div id="m8-month-bars"></div></div>
               <div class="m8-panel m8-exec-chart"><div class="m8-section-header"><div><h3>Plantas con mayor actividad</h3><p>Las 5 con más avisos creados durante el periodo.</p></div><span class="m8-mini-tag">Top 5</span></div><div id="m8-plant-bars"></div><button class="m8-link" onclick="m8SetMode('operations')">Consultar todas las plantas y avisos →</button></div>
             </div>
             <div class="m8-panel m8-plant-eff"><div class="m8-section-header"><div><h3>Eficiencia por planta</h3><p>De los avisos creados durante el periodo, cuántos siguen abiertos y cuántos están normalizados.</p></div></div><div id="m8-plant-efficiency"></div></div>
@@ -6736,7 +6736,7 @@ async function m8Load(force=false){
   let response;try{response=await fetch(url,{signal:ctl.signal,cache:'no-store'});}finally{clearTimeout(timer);}
   if(!response.ok)throw new Error('HTTP '+response.status);
   const payload=await response.json();if(!payload.success)throw new Error(payload.error||'Consulta no disponible');
-  m8State.records=payload.data||[];m8State.loaded=true;m8State.unmatched=Number(payload.unmatched||0);
+  m8State.records=(payload.data||[]).map(r=>{const status=String(r.Estatus||'').trim().toUpperCase();return {...r,Estatus:status==='ALAR'?'ALARM':status};});m8State.loaded=true;m8State.unmatched=Number(payload.unmatched||0);
   const plants=[...new Set(m8State.records.map(r=>r.Planta||'Sin identificar'))].sort((a,b)=>a.localeCompare(b,'es'));
   m8$('m8-plant-filter').innerHTML='<option value="ALL">Todas las plantas</option>'+plants.map(p=>'<option value="'+m8Escape(p)+'">'+m8Escape(p)+'</option>').join('');
   m8$('m8-warning').style.display=payload.unmatched? 'block':'none';
@@ -6775,14 +6775,15 @@ function m8Render(){
  const {b,all,base,created,closed,open,unknown,visible}=m8ReportData();
  const now=new Date(),fmt=n=>n.toLocaleString('es-MX');
  m8$('m8-period-label').textContent=m8State.period==='month'?now.toLocaleDateString('es-MX',{month:'long',year:'numeric'}):'Enero – '+now.toLocaleDateString('es-MX',{month:'long',year:'numeric'});
- // Headline KPIs represent global open stock (all years), not only notices created in the period.
- const alarm=open.filter(r=>r.Estatus==='ALARM').length,danger=open.filter(r=>r.Estatus==='PELI').length;
+ // Executive KPIs use creation date in the selected period; operational stock stays historical.
+ const alarm=created.filter(r=>r.Estatus==='ALARM').length,danger=created.filter(r=>r.Estatus==='PELI').length;
+ const historicalAlarm=open.filter(r=>r.Estatus==='ALARM').length,historicalDanger=open.filter(r=>r.Estatus==='PELI').length;
  const cohort=created.filter(r=>r.Estatus==='NORM').length,rate=created.length?Math.round(cohort/created.length*100):0;
  for(const [id,v] of Object.entries({'m8-created':created.length,'m8-closed':closed.length,'m8-alarmed':alarm,'m8-danger':danger,'m8-cohort-closed':cohort,'m8-rate':rate+'%','m8-ops-created':created.length,'m8-ops-closed':closed.length,'m8-ops-open':open.length,'m8-ops-unknown':unknown.length}))m8$(id).textContent=typeof v==='number'?fmt(v):v;
  const months=Array.from({length:m8State.period==='month'?1:b.month+1},(_,i)=>m8State.period==='month'?b.month:i);
- const grouped=months.map(m=>{const match=s=>{const d=m8Date(s);return d&&d.getFullYear()===b.year&&d.getMonth()===m&&d<=b.end;};return {month:new Date(b.year,m,1).toLocaleString('es-MX',{month:'short'}),created:base.filter(x=>match(x.Creado)).length,closed:base.filter(x=>x.Estatus==='NORM'&&match(x.Cierre)).length};});
- const max=Math.max(1,...grouped.flatMap(x=>[x.created,x.closed]));
- m8$('m8-month-bars').innerHTML='<div class="m8-legend"><span><i></i>Creados</span><span><i class="closed"></i>Normalizados</span></div><div class="m8-bars">'+grouped.map(x=>'<div><div class="m8-bar-row"><span>'+m8Escape(x.month)+'</span><div class="m8-track"><div class="m8-fill" style="width:'+(x.created/max*100)+'%"></div></div><strong>'+x.created+'</strong></div><div class="m8-bar-row m8-paired"><span>Normalizados</span><div class="m8-track"><div class="m8-fill closed" style="width:'+(x.closed/max*100)+'%"></div></div><strong>'+x.closed+'</strong></div></div>').join('')+'</div>';
+ const grouped=months.map(m=>{const match=s=>{const d=m8Date(s);return d&&d.getFullYear()===b.year&&d.getMonth()===m&&d<=b.end;};return {month:new Date(b.year,m,1).toLocaleString('es-MX',{month:'short'}),created:base.filter(x=>match(x.Creado)).length,closed:base.filter(x=>x.Estatus==='NORM'&&match(x.Cierre)).length,alarm:base.filter(x=>x.Estatus==='ALARM'&&match(x.Creado)).length};});
+ const max=Math.max(1,...grouped.flatMap(x=>[x.created,x.closed,x.alarm]));
+ m8$('m8-month-bars').innerHTML='<div class="m8-legend"><span><i></i>Creados</span><span><i class="closed"></i>Normalizados</span><span><i style="background:#eab54f"></i>Alarmados</span></div><div class="m8-bars">'+grouped.map(x=>'<div><div class="m8-bar-row"><span>'+m8Escape(x.month)+'</span><div class="m8-track"><div class="m8-fill" style="width:'+(x.created/max*100)+'%"></div></div><strong>'+x.created+'</strong></div><div class="m8-bar-row m8-paired"><span>Normalizados</span><div class="m8-track"><div class="m8-fill closed" style="width:'+(x.closed/max*100)+'%"></div></div><strong>'+x.closed+'</strong></div><div class="m8-bar-row m8-paired"><span>Alarmados</span><div class="m8-track"><div class="m8-fill" style="background:#eab54f;width:'+(x.alarm/max*100)+'%"></div></div><strong>'+x.alarm+'</strong></div></div>').join('')+'</div>';
  const byPlant=new Map();
  created.forEach(r=>{const p=r.Planta||'Sin identificar';if(!byPlant.has(p))byPlant.set(p,{name:p,count:0,closed:0,alarm:0,danger:0});const q=byPlant.get(p);q.count++;if(r.Estatus==='NORM')q.closed++;else if(r.Estatus==='ALARM')q.alarm++;else if(r.Estatus==='PELI')q.danger++;});
  const ranked=[...byPlant.values()].sort((a,b)=>b.count-a.count),top=ranked.slice(0,5),high=Math.max(1,...top.map(x=>x.count));
@@ -6794,7 +6795,7 @@ function m8Render(){
  // Do not conflate creations and closures in the same month with the same cohort.
  m8$('m8-insights').innerHTML='<div class="m8-insights-head">LECTURA PARA DIRECCIÓN</div>'+
  '<p><strong>'+fmt(created.length)+' avisos creados</strong> en '+periodLabel+'; <strong>'+fmt(closed.length)+' normalizaciones realizadas</strong> durante ese mismo periodo. De los creados, '+fmt(cohort)+' ya figuran normalizados ('+pct+').</p>'+
- '<p>La base histórica tiene <strong>'+fmt(alarm)+' alarmados</strong> y <strong>'+fmt(danger)+' en peligro</strong> aún abiertos'+(highest?'. La planta con más avisos creados en el periodo es <strong>'+m8Escape(highest.name)+'</strong> ('+fmt(highest.count)+').':'.')+'</p>'+
+ '<p>La base histórica tiene <strong>'+fmt(historicalAlarm)+' alarmados</strong> y <strong>'+fmt(historicalDanger)+' en peligro</strong> aún abiertos'+(highest?'. La planta con más avisos creados en el periodo es <strong>'+m8Escape(highest.name)+'</strong> ('+fmt(highest.count)+').':'.')+'</p>'+
  '<p class="m8-insight-sub">'+(m8State.period==='year'?'El mes de mayor creación es '+m8Escape(largest.month)+' ('+fmt(largest.created)+' avisos). ':'')+'Los cierres del periodo pueden corresponder a avisos creados en fechas anteriores; no se interpreta su diferencia como saldo pendiente.</p>';
  const scope=m8$('m8-list-scope')?.value||'created',scopes={created:'creados en el periodo',closed:'normalizados en el periodo',open:'abiertos históricos',unknown:'sin planta identificada'};
  m8$('m8-count').textContent=fmt(visible.length)+' avisos · '+(scopes[scope]||'selección')+' · '+fmt(created.length)+' creados y '+fmt(closed.length)+' cerrados en el periodo';
