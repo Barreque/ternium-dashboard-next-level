@@ -2459,6 +2459,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
                 <i data-lucide="clipboard-list"></i>
                 <span>Reportes PND</span>
             </div>
+            <div class="menu-item" data-tab="produccion" onclick="switchTab('produccion', this)"><i data-lucide="chart-column"></i><span>Producción semanal</span></div>
             <div class="menu-item" data-tab="remisiones" onclick="switchTab('remisiones', this)">
                 <i data-lucide="receipt-text"></i>
                 <span>Remisiones</span>
@@ -2878,7 +2879,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         </div>
 
         <!-- REMISIONES · Fuente: AVISOS M8 / Detalle de remision -->
-        <div id="view-remisiones" class="view-section">
+        <div id="view-produccion" class="view-section"><style>
+#view-produccion .pp{background:#17263d;border:1px solid #354963;border-radius:12px;padding:16px;margin:12px 0;color:#e6eefc}#view-produccion input,#view-produccion select,#view-produccion button{background:#253953;color:#fff;border:1px solid #526783;border-radius:6px;padding:8px;margin:4px;max-width:100%}#view-produccion button{cursor:pointer}#view-produccion h3{margin:8px 0}#view-produccion .pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}#view-produccion .pk strong{display:block;font-size:25px;color:#71e0b4}#view-produccion table{border-collapse:collapse;width:100%;font-size:12px}#view-produccion th,#view-produccion td{padding:9px;border-bottom:1px solid #40516a;text-align:left}#view-produccion .pt{overflow:auto}#view-produccion small{color:#b7c7de}@media print{#view-produccion button,#view-produccion .pconfig{display:none!important}}
+</style><div class="pp"><h2>Producción semanal PND</h2><button onclick="prodMove(-7)">← Anterior</button><input type="date" id="prod-week" onchange="prodChoose()"><button onclick="prodMove(7)">Siguiente →</button><button onclick="prodToday()">Actual</button><button onclick="prodLoad()">Actualizar CAPTURA</button><button onclick="prodExport()">Excel / CSV</button><button onclick="prodPrint()">PDF / Imprimir</button><p id="prod-status">Sin datos verificados</p><h3 id="prod-period"></h3><small>Importes antes de IVA. Solo firma y fecha de envío a revisión. Extras fuera de meta.</small></div><div id="prod-results"></div><div class="pp pconfig"><h3>Incidencias de personal</h3><small>Configuración local de este navegador; exporta/importa el respaldo para compartirla.</small><div><select id="prod-person"></select><select id="prod-type"><option>Vacaciones</option><option>Falta</option><option>Incapacidad</option><option>Permiso</option><option>Capacitación</option><option>Comisión</option></select><input type="date" id="prod-from"><input type="date" id="prod-to"><input id="prod-note" placeholder="Observaciones"><button onclick="prodAdd()">Registrar</button></div><div id="prod-inc"></div></div><div class="pp pconfig"><h3>Configuración por semana</h3><small>Dos integrantes por cuadrilla. Los cambios no alteran otras semanas. Los festivos se separan de producción ordinaria.</small><div id="prod-crews"></div><label>Festivos (fechas AAAA-MM-DD separadas por coma)<input id="prod-holidays" placeholder="2026-12-25"></label><button onclick="prodSave()">Guardar configuración</button><button onclick="prodBackup()">Descargar respaldo</button><label>Importar respaldo <input type="file" accept=".json" onchange="prodImport(this)"></label></div></div>
+<div id="view-remisiones" class="view-section">
           <div class="rem-header">
             <div><h2>Control de Remisiones</h2><p>Seguimiento de remisiones y cobro · Fuente: AVISOS M8 / Detalle de remision</p></div>
             <div class="rem-actions"><span id="rem-updated">Sin consultar</span><button class="rem-btn primary" type="button" onclick="loadRemisiones(true)">↻ Actualizar</button><button class="rem-btn" type="button" onclick="exportRemisionesCsv()">↓ Exportar CSV / Excel</button></div>
@@ -3278,6 +3282,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
                 return;
             }
 
+            if (tabId === "produccion") { title.innerText="Producción semanal"; subtitle.innerText="CAPTURA · jueves a miércoles"; filtersBar.style.display="none"; stopMonitorAutoRefresh(); prodOpen(); return; }
             if (tabId === "remisiones") {
                 if (title) title.innerText = "Remisiones";
                 if (subtitle) subtitle.innerText = "Control de remisiones · Detalle de remision (AVISOS M8)";
@@ -6806,5 +6811,6 @@ function m8Render(){
 }
 function m8Export(){if(!m8State.loaded)return;const r=m8ReportData().visible;const cols=['Aviso','Planta','Estatus','Descripcion','Orden','Creado','Cierre','Ubicacion'];const csv='\uFEFF'+[cols.join(','),...r.map(x=>cols.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(','))].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Avisos_M8_'+m8State.period+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 </script>
+<script src="produccion.js"></script>
 </body>
 </html>
